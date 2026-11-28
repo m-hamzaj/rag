@@ -1,0 +1,8 @@
+# Only what the HTTP API's code path imports (rag/api.py -> ask -> retrieve,
+# generate, embed, db, keyword_search). Used by Dockerfile.api so the Cloud
+# Run image skips Streamlit, LangChain and pytest. Same pins as requirements.txt.
+httpx==0.28.1
+chromadb==1.5.9
+fastembed==0.8.0
+fastapi==0.162.7
+uvicorn==0.54.0

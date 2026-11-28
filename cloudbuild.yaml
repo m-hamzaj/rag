@@ -1,0 +1,14 @@
+# Builds Dockerfile.api in Google Cloud and pushes it to Artifact Registry,
+# so only the source (a few MB) is uploaded, not a built image.
+#   gcloud builds submit --config cloudbuild.yaml
+# Deploying the pushed image is a separate `gcloud run deploy` (see README).
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "Dockerfile.api", "-t", "${_IMAGE}", "."]
+images:
+  - "${_IMAGE}"
+substitutions:
+  _IMAGE: "${_REGION}-docker.pkg.dev/${PROJECT_ID}/rag/rag-api:latest"
+  _REGION: "us-central1"
+options:
+  dynamicSubstitutions: true

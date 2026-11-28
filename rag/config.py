@@ -99,5 +99,10 @@ CHROMA_HOST = os.environ.get("CHROMA_HOST", "localhost")
 CHROMA_PORT = int(os.environ.get("CHROMA_PORT", 8001))
 CHROMA_COLLECTION_NAME = os.environ.get("CHROMA_COLLECTION_NAME", "chunks")
 
+# Set only for the deployed API image (Dockerfile.api): read a snapshot of the
+# index from this directory inside the process instead of a Chroma server.
+# Unset everywhere else, so local docker-compose behaves exactly as before.
+CHROMA_PATH = os.environ.get("CHROMA_PATH") or None
+
 # --- Day 1 API (source of the articles to ingest) -------------------------
 DOCUMENTS_API_BASE_URL = os.environ.get("DOCUMENTS_API_BASE_URL", "http://localhost:8000")

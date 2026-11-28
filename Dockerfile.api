@@ -1,0 +1,29 @@
+# syntax=docker/dockerfile:1
+# Deployable image for the HTTP API (rag/api.py). Self-contained: the index
+# is a read-only snapshot baked in at build time (scripts/export_index.py),
+# so no Chroma server runs alongside it. Built by render.yaml (Render) and
+# cloudbuild.yaml (Google Cloud).
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    CHROMA_PATH=/app/index \
+    FASTEMBED_CACHE_DIR=/app/.fastembed_cache
+
+WORKDIR /app
+
+COPY requirements-api.txt .
+RUN pip install --no-cache-dir -r requirements-api.txt
+
+COPY rag/ ./rag/
+
+# Bake the embedding model in, so a cold start never waits on a download.
+RUN python -c "from rag.embed import _get_model; _get_model()"
+
+COPY deploy/chroma_index/ ./index/
+
+RUN useradd --create-home --uid 1000 raguser && chown -R raguser:raguser /app
+USER raguser
+
+# The host sets PORT (Render: 10000, Cloud Run: 8080).
+CMD exec uvicorn rag.api:app --host 0.0.0.0 --port ${PORT:-8080}

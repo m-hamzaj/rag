@@ -1,0 +1,21 @@
+# Render Blueprint for the HTTP API (rag/api.py), built from Dockerfile.api
+# with the index snapshot in deploy/chroma_index/ baked in.
+# Free plan: sleeps after 15 idle minutes, so the first request after that
+# takes about a minute while it starts.
+services:
+  - type: web
+    name: rag-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.api
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Set in the Render dashboard, never committed.
+      - key: GROQ_API_KEY
+        sync: false
+      # Every answer spends the Groq key; free plan runs one instance, so
+      # the in-memory per-visitor limit in rag/api.py holds.
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "5"

@@ -90,6 +90,23 @@ services:
       db:
         condition: service_healthy
 
+  # HTTP API over the same ask() as the CLI and UI (rag/api.py).
+  # Docs at http://localhost:8083/docs
+  api:
+    build: .
+    command: ["uvicorn", "rag.api:app", "--host", "0.0.0.0", "--port", "8083"]
+    ports:
+      # 8083: the next free host port after the UI's 8082.
+      - "8083:8083"
+    environment:
+      CHROMA_HOST: db
+      CHROMA_PORT: "8000"
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+    depends_on:
+      db:
+        condition: service_healthy
+
   tests:
     build: .
     profiles: ["tools"]
