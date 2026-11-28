@@ -15,14 +15,29 @@ silently make SIMILARITY_THRESHOLD meaningless (it was tuned against real
 cosine similarity scores; see README).
 """
 
-import chromadb
+from functools import lru_cache
 
-from rag.config import CHROMA_COLLECTION_NAME, CHROMA_HOST, CHROMA_PORT
+import chromadb
+from chromadb.config import Settings
+
+from rag.config import CHROMA_COLLECTION_NAME, CHROMA_HOST, CHROMA_PATH, CHROMA_PORT
 
 _COLLECTION_METADATA = {"hnsw:space": "cosine"}
 
 
+@lru_cache(maxsize=1)
+def _embedded_client(path: str) -> chromadb.ClientAPI:
+    # One client per process: opening an on-disk store is not free, and
+    # every request would otherwise reopen it.
+    return chromadb.PersistentClient(path=path, settings=Settings(anonymized_telemetry=False))
+
+
 def _get_client() -> chromadb.ClientAPI:
+    """CHROMA_PATH set -> an on-disk store inside this process (the deployed
+    API image ships a snapshot this way, see scripts/export_index.py).
+    Otherwise -> the Chroma server from docker-compose, as before."""
+    if CHROMA_PATH:
+        return _embedded_client(CHROMA_PATH)
     return chromadb.HttpClient(host=CHROMA_HOST, port=CHROMA_PORT)
 
 

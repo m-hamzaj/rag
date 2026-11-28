@@ -63,6 +63,38 @@ each service builds its own image from the same `Dockerfile`, so
 rebuilding one doesn't rebuild the others. See `NOTES.md` for the bug
 this caused once.
 
+## HTTP API and deployment
+
+`rag/api.py` serves the same `ask()` over FastAPI, so other services can use
+it. Docs with a "Try it out" form are at `/docs`.
+
+```bash
+docker compose up -d api            # http://localhost:8083/docs
+curl -X POST localhost:8083/ask -H "content-type: application/json" \
+     -d '{"question": "What does a Greenland shark look like?"}'
+```
+
+| Endpoint | Returns |
+| --- | --- |
+| `POST /ask` | answer, citations, `refused` (true/false), token usage |
+| `GET /health` | the process is up (doesn't touch the database) |
+| `GET /ready` | the index is reachable and not empty, with its chunk count |
+
+It is deliberately thin: validation, response shape and honest status codes
+only, so every answer still comes from the code `eval.py` measures.
+Questions are capped at 500 characters. `RATE_LIMIT_PER_MINUTE` limits each
+visitor, because every answer spends the Groq key. A Groq rate limit becomes
+a 503 with `Retry-After`, a missing key a 503, and other Groq failures a 502.
+
+**Deployed image (`Dockerfile.api`):** API-only dependencies
+(`requirements-api.txt`) and a read-only snapshot of the index baked in, so
+no Chroma server runs beside it. `scripts/export_index.py` copies the
+embeddings as stored into `deploy/chroma_index/`. Against all 20 eval
+questions the snapshot returns the same chunks, in the same order and tier,
+as the live server (largest similarity difference 0.000001). Refresh it after
+re-ingesting, then rebuild. `render.yaml` deploys it on Render's free plan;
+`cloudbuild.yaml` builds the same image on Google Cloud.
+
 ## How it works
 
 1. **Chunk** (`chunk.py`) — packs each article along paragraph/markdown-
@@ -175,7 +207,7 @@ build.
 ## Tests
 
 ```bash
-docker compose --profile tools run --rm tests    # 144 tests, fully offline
+docker compose --profile tools run --rm tests    # 158 tests, fully offline
 ```
 
 Covers chunking, embedding, storage, ingest, retrieval (vector/keyword/
@@ -199,9 +231,12 @@ rag/
   ask.py              ties retrieve + generate together, handles both refusal paths
   agent.py            Day 7 -- LangChain tool-calling agent loop, hard limits enforced in code
   cli.py              single-question and interactive modes
+  api.py              FastAPI service over ask() -- validation, rate limit, status codes
 ui/
   app.py              Streamlit dashboard -- thin wrapper around rag/ask.py
-tests/                144 offline tests
+tests/                158 offline tests
+scripts/export_index.py  copies the index into deploy/chroma_index/ for Dockerfile.api
+Dockerfile.api         deployable API image; render.yaml (Render), cloudbuild.yaml (Google Cloud)
 eval.py                Day 5/6 -- live eval against the real corpus, see RESULTS.md
 eval_agent.py          Day 7 -- agent vs. plain RAG comparison harness, see RESULTS.md
 data/agent_eval_set.json  Day 7 -- 10 multi-step questions plain RAG can't answer

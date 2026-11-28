@@ -1,0 +1,15 @@
+# What `gcloud builds submit` must NOT upload. Written out in full because
+# without this file gcloud falls back to .gitignore, which excludes the
+# deploy/chroma_index snapshot the image needs.
+.env
+.git/
+.github/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.fastembed_cache/
+art/
+day8-multiagent/
+ui/
+tests/
